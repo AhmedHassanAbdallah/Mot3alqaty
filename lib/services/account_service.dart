@@ -35,6 +35,9 @@ class AccountService extends ChangeNotifier {
   Timer? _debounce;
 
   BackupStatus backupStatus = BackupStatus.idle;
+
+  /// بيتعلم عليه بعد تسجيل الدخول، عشان الشاشة الرئيسية تعرض استرجاع النسخة.
+  bool pendingRestoreOffer = false;
   String? lastError;
 
   GoogleSignInAccount? get user => _user;
@@ -86,15 +89,16 @@ class AccountService extends ChangeNotifier {
       throw Exception('تسجيل الدخول غير مدعوم على المنصة دي');
     }
     final account = await _signIn.authenticate(scopeHint: driveScopes);
-    _user = account;
-    await _prefs.setBool(_kSkipped, false);
-    notifyListeners();
     // نطلب صلاحية Drive من دلوقتي عشان النسخ التلقائي يشتغل بعد كده.
     try {
       await account.authorizationClient.authorizeScopes(driveScopes);
     } catch (e) {
       debugPrint('Drive authorization declined: $e');
     }
+    _user = account;
+    pendingRestoreOffer = true;
+    await _prefs.setBool(_kSkipped, false);
+    notifyListeners();
   }
 
   Future<void> skipLogin() async {

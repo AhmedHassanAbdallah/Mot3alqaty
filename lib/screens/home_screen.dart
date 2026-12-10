@@ -21,8 +21,31 @@ class _HomeScreenState extends State<HomeScreen>
   late final TabController _tabs = TabController(length: 2, vsync: this)
     ..addListener(() => setState(() {}));
 
+  AccountService? _account;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final account = AppScope.of(context).account;
+    if (_account != account) {
+      _account?.removeListener(_maybeOfferRestore);
+      _account = account..addListener(_maybeOfferRestore);
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _maybeOfferRestore());
+    }
+  }
+
+  /// بعد أول تسجيل دخول: لو الموبايل فاضي ولقينا نسخة على الدرايف نعرض نرجعها.
+  void _maybeOfferRestore() {
+    final account = _account;
+    if (!mounted || account == null || !account.pendingRestoreOffer) return;
+    account.pendingRestoreOffer = false;
+    offerRestore(context, onlyIfEmpty: true);
+  }
+
   @override
   void dispose() {
+    _account?.removeListener(_maybeOfferRestore);
     _tabs.dispose();
     super.dispose();
   }

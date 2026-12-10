@@ -19,7 +19,6 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = true);
     try {
       await scope.account.signIn();
-      if (mounted) await offerRestore(context, onlyIfEmpty: true);
     } on GoogleSignInException catch (e) {
       if (mounted && e.code != GoogleSignInExceptionCode.canceled) {
         showSnack(context, 'فشل تسجيل الدخول: ${e.description ?? e.code.name}',

@@ -168,7 +168,6 @@ class SettingsScreen extends StatelessWidget {
     final account = AppScope.of(context).account;
     try {
       await account.signIn();
-      if (context.mounted) await offerRestore(context, onlyIfEmpty: true);
     } on GoogleSignInException catch (e) {
       if (context.mounted && e.code != GoogleSignInExceptionCode.canceled) {
         showSnack(context, 'فشل تسجيل الدخول: ${e.description ?? e.code.name}',
