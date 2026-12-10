@@ -31,7 +31,7 @@ Future<void> main() async {
       appearance: appearance,
     ),
   );
-  unawaited(account.init());
+  account.init();
   unawaited(photos.cleanUp(store.usedPhotos));
 }
 
@@ -97,38 +97,11 @@ class RootGate extends StatelessWidget {
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) {
-        if (!account.initialized) return const _Splash();
         if (account.isSignedIn || account.loginSkipped) {
           return const HomeShell();
         }
         return const LoginScreen();
       },
-    );
-  }
-}
-
-class _Splash extends StatelessWidget {
-  const _Splash();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: colors.headerGradient,
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: const Icon(
-          Icons.backpack_rounded,
-          size: 72,
-          color: Colors.white,
-        ),
-      ),
     );
   }
 }

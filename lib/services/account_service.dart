@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,15 +27,16 @@ class AccountService extends ChangeNotifier {
   static const _kSkipped = 'login_skipped';
   static const _kAutoBackup = 'auto_backup';
   static const _kLastBackup = 'last_backup_at';
+  static const _kProfile = 'account_profile';
 
   final SharedPreferences _prefs;
   final ItemsStore _store;
   final PhotoStore _photos;
   final GoogleSignIn _signIn = GoogleSignIn.instance;
 
-  GoogleSignInAccount? _user;
-  bool _initialized = false;
-  String? _initError;
+  /// بيخلص لما مكتبة جوجل تجهز (من غير أي واجهة أو تسجيل دخول).
+  late final Future<void> _ready = _initPlugin();
+  AccountProfile? _user;
   Timer? _debounce;
 
   BackupStatus backupStatus = BackupStatus.idle;
@@ -43,10 +45,9 @@ class AccountService extends ChangeNotifier {
   bool pendingRestoreOffer = false;
   String? lastError;
 
-  GoogleSignInAccount? get user => _user;
+  /// الحساب المحفوظ على الموبايل. بيفضل لحد تسجيل الخروج أو مسح التطبيق.
+  AccountProfile? get user => _user;
   bool get isSignedIn => _user != null;
-  bool get initialized => _initialized;
-  String? get initError => _initError;
 
   bool get loginSkipped => _prefs.getBool(_kSkipped) ?? false;
   bool get autoBackup => _prefs.getBool(_kAutoBackup) ?? true;
@@ -56,38 +57,33 @@ class AccountService extends ChangeNotifier {
     return s == null ? null : DateTime.tryParse(s)?.toLocal();
   }
 
-  Future<void> init() async {
+  /// بيقرا الحساب المحفوظ فوراً، والتطبيق بيفتح على طول من غير ما يستنى جوجل.
+  void init() {
+    final raw = _prefs.getString(_kProfile);
+    if (raw != null) {
+      try {
+        _user = AccountProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (e) {
+        debugPrint('Bad saved profile: $e');
+      }
+    }
+    unawaited(_ready);
+  }
+
+  Future<void> _initPlugin() async {
     try {
       final clientId = AppConfig.webClientId;
       await _signIn.initialize(
         serverClientId: clientId.isEmpty ? null : clientId,
       );
-      _signIn.authenticationEvents.listen((event) {
-        switch (event) {
-          case GoogleSignInAuthenticationEventSignIn():
-            _user = event.user;
-          case GoogleSignInAuthenticationEventSignOut():
-            _user = null;
-        }
-        notifyListeners();
-      }, onError: (Object e) {
-        debugPrint('Auth event error: $e');
-      });
-      final future = _signIn.attemptLightweightAuthentication();
-      if (future != null) {
-        _user = await future.timeout(const Duration(seconds: 8),
-            onTimeout: () => null);
-      }
     } catch (e) {
-      _initError = e.toString();
       debugPrint('GoogleSignIn init failed: $e');
     }
-    _initialized = true;
-    notifyListeners();
   }
 
   /// تسجيل الدخول + طلب صلاحية Drive. لازم يتنادي من ضغطة زرار.
   Future<void> signIn() async {
+    await _ready;
     if (!_signIn.supportsAuthenticate()) {
       throw Exception('تسجيل الدخول غير مدعوم على المنصة دي');
     }
@@ -98,9 +94,14 @@ class AccountService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Drive authorization declined: $e');
     }
-    _user = account;
-    pendingRestoreOffer = true;
+    _user = AccountProfile(
+      email: account.email,
+      displayName: account.displayName,
+      photoUrl: account.photoUrl,
+    );
+    await _prefs.setString(_kProfile, jsonEncode(_user!.toJson()));
     await _prefs.setBool(_kSkipped, false);
+    pendingRestoreOffer = true;
     notifyListeners();
   }
 
@@ -110,10 +111,16 @@ class AccountService extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await _signIn.signOut();
     _user = null;
+    await _prefs.remove(_kProfile);
     await _prefs.setBool(_kSkipped, false);
     notifyListeners();
+    try {
+      await _ready;
+      await _signIn.signOut();
+    } catch (e) {
+      debugPrint('Sign out failed: $e');
+    }
   }
 
   Future<void> setAutoBackup(bool v) async {
@@ -124,37 +131,44 @@ class AccountService extends ChangeNotifier {
 
   // ---------------- Google Drive ----------------
 
-  Future<drive.DriveApi?> _api({required bool interactive}) async {
+  /// توكن الدرايف للحساب المحفوظ. من غير شاشة تسجيل دخول؛
+  /// لو [interactive] ومحتاج موافقة، بيظهر طلب الموافقة بس.
+  Future<String?> _accessToken({required bool interactive}) async {
     final user = _user;
     if (user == null) return null;
-    final headers = await user.authorizationClient
-        .authorizationHeaders(driveScopes, promptIfNecessary: interactive);
-    if (headers == null) return null;
-    return drive.DriveApi(_AuthClient(headers));
+    await _ready;
+    final tokens = await GoogleSignInPlatform.instance
+        .clientAuthorizationTokensForScopes(
+      ClientAuthorizationTokensForScopesParameters(
+        request: AuthorizationRequestDetails(
+          scopes: driveScopes,
+          userId: null,
+          email: user.email,
+          promptIfUnauthorized: interactive,
+        ),
+      ),
+    );
+    return tokens?.accessToken;
   }
 
   Future<T> _withApi<T>(
     Future<T> Function(drive.DriveApi api) run, {
     required bool interactive,
   }) async {
-    var api = await _api(interactive: interactive);
-    if (api == null) {
+    var token = await _accessToken(interactive: interactive);
+    if (token == null) {
       throw Exception('محتاج تسجّل دخول بحساب جوجل وتسمح بالوصول للدرايف');
     }
     try {
-      return await run(api);
+      return await run(drive.DriveApi(_AuthClient(token)));
     } on drive.DetailedApiRequestError catch (e) {
       if (e.status != 401) rethrow;
       // التوكن انتهى: نمسحه ونجرب تاني مرة واحدة.
-      final authz = await _user!.authorizationClient
-          .authorizationForScopes(driveScopes);
-      if (authz != null) {
-        await _user!.authorizationClient
-            .clearAuthorizationToken(accessToken: authz.accessToken);
-      }
-      api = await _api(interactive: interactive);
-      if (api == null) rethrow;
-      return run(api);
+      await GoogleSignInPlatform.instance.clearAuthorizationToken(
+          ClearAuthorizationTokenParams(accessToken: token));
+      token = await _accessToken(interactive: interactive);
+      if (token == null) rethrow;
+      return run(drive.DriveApi(_AuthClient(token)));
     }
   }
 
@@ -347,14 +361,33 @@ class AccountService extends ChangeNotifier {
 
 /// http client بيضيف هيدر التوثيق لكل طلب.
 class _AuthClient extends http.BaseClient {
-  _AuthClient(this._headers);
+  _AuthClient(this._token);
 
-  final Map<String, String> _headers;
+  final String _token;
   final http.Client _inner = http.Client();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
-    request.headers.addAll(_headers);
+    request.headers['Authorization'] = 'Bearer $_token';
     return _inner.send(request);
   }
+}
+
+/// بيانات الحساب المحفوظة على الموبايل.
+class AccountProfile {
+  const AccountProfile(
+      {required this.email, this.displayName, this.photoUrl});
+
+  final String email;
+  final String? displayName;
+  final String? photoUrl;
+
+  Map<String, dynamic> toJson() =>
+      {'email': email, 'name': displayName, 'photo': photoUrl};
+
+  factory AccountProfile.fromJson(Map<String, dynamic> j) => AccountProfile(
+        email: j['email'] as String,
+        displayName: j['name'] as String?,
+        photoUrl: j['photo'] as String?,
+      );
 }

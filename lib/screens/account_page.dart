@@ -249,7 +249,7 @@ class _AccountPageState extends State<AccountPage> {
               ],
               const SizedBox(height: 24),
               Center(
-                child: Text('متعلقاتي • الإصدار 1.2',
+                child: Text('متعلقاتي • الإصدار 1.2.1',
                     style: TextStyle(color: scheme.outline, fontSize: 12)),
               ),
             ],

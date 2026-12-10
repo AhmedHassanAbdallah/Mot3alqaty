@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mot3alqaty/models/item.dart';
+import 'package:mot3alqaty/services/account_service.dart';
 import 'package:mot3alqaty/services/items_store.dart';
+import 'package:mot3alqaty/services/photo_store.dart';
 import 'package:mot3alqaty/widgets/fmt.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => initializeDateFormatting('ar'));
 
   Future<ItemsStore> newStore() async {
@@ -94,5 +97,21 @@ void main() {
     expect(store.usedPhotos, {'p1.jpg'});
     final parsed = ItemsStore.parseBackup(store.exportJson());
     expect(parsed.where((i) => i.photo == 'p1.jpg').length, 3);
+  });
+  test('saved Google account is restored instantly without signing in',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'account_profile':
+          '{"email":"me@example.com","name":"Ahmed Test","photo":null}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final account =
+        AccountService(prefs, ItemsStore(prefs), await PhotoStore.open());
+    account.init();
+    expect(account.isSignedIn, isTrue);
+    expect(account.user!.email, 'me@example.com');
+    await account.signOut();
+    expect(account.isSignedIn, isFalse);
+    expect(prefs.getString('account_profile'), isNull);
   });
 }
