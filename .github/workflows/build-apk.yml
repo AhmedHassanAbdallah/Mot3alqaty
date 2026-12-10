@@ -71,13 +71,20 @@ jobs:
 
       - name: نشر في صفحة Releases
         if: steps.signing.outputs.signed == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: متعلقاتي - نسخة ${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          make_latest: "true"
-          body: |
-            حمّل ملف **Mot3alqaty.apk** من تحت ونزّله على الموبايل.
-            (فرع: ${{ github.ref_name }})
-          files: Mot3alqaty.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+          TITLE: متعلقاتي - نسخة ${{ github.run_number }}
+        run: |
+          NOTES="حمّل ملف Mot3alqaty.apk من تحت ونزّله على الموبايل. (فرع: ${GITHUB_REF_NAME})"
+          for i in 1 2 3 4 5; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" Mot3alqaty.apk --clobber && exit 0
+            else
+              gh release create "$TAG" Mot3alqaty.apk --target "$GITHUB_SHA" \
+                --title "$TITLE" --notes "$NOTES" --latest && exit 0
+            fi
+            echo "محاولة $i فشلت، هجرب تاني..."
+            sleep $((i * 10))
+          done
+          exit 1
