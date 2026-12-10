@@ -8,7 +8,8 @@ class AppConfig {
   static const String _fromEnv = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
   /// اكتب الـ Web Client ID هنا لو مش هتمرره وقت البناء.
-  static const String _hardcoded = '';
+  static const String _hardcoded =
+      '603520026566-9f8gdi1apton58iq7g8mb5tflv4kh9as.apps.googleusercontent.com';
 
   static String get webClientId => _fromEnv.isNotEmpty ? _fromEnv : _hardcoded;
 
