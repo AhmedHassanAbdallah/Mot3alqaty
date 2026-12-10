@@ -12,9 +12,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -64,7 +64,7 @@ jobs:
       - name: تسمية الملف
         run: cp build/app/outputs/flutter-apk/app-release.apk Mot3alqaty.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Mot3alqaty-apk
           path: Mot3alqaty.apk
