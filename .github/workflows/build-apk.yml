@@ -1,0 +1,83 @@
+name: بناء تطبيق متعلقاتي (APK)
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.2"
+          cache: true
+
+      - name: فك تشفير مفتاح التوقيع
+        id: signing
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::السر ANDROID_KEYSTORE_PASSWORD مش متضاف - هيتبني بمفتاح debug وتسجيل الدخول بجوجل مش هيشتغل."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in android/app/release.jks.enc -out "$RUNNER_TEMP/release.jks" \
+            -pass env:KEYSTORE_PASSWORD
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=mot3alqaty"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "### بصمة مفتاح التوقيع (حطها في Google Cloud Console)"
+            echo '```'
+            keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      - name: بناء APK
+        env:
+          WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: flutter build apk --release --dart-define=GOOGLE_WEB_CLIENT_ID="$WEB_CLIENT_ID"
+
+      - name: تسمية الملف
+        run: cp build/app/outputs/flutter-apk/app-release.apk Mot3alqaty.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mot3alqaty-apk
+          path: Mot3alqaty.apk
+
+      - name: نشر في صفحة Releases
+        if: steps.signing.outputs.signed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: متعلقاتي - نسخة ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: "true"
+          body: |
+            حمّل ملف **Mot3alqaty.apk** من تحت ونزّله على الموبايل.
+            (فرع: ${{ github.ref_name }})
+          files: Mot3alqaty.apk
