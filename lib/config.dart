@@ -9,7 +9,7 @@ class AppConfig {
 
   /// اكتب الـ Web Client ID هنا لو مش هتمرره وقت البناء.
   static const String _hardcoded =
-      '603520026566-9f8gdi1apton58iq7g8mb5tflv4kh9as.apps.googleusercontent.com';
+      '603520026566-ovqv708im14mi9ncaqko2n4uq5ctoec3.apps.googleusercontent.com';
 
   static String get webClientId => _fromEnv.isNotEmpty ? _fromEnv : _hardcoded;
 
