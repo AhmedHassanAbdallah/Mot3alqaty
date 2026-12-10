@@ -10,7 +10,6 @@ void showSnack(BuildContext context, String text,
   messenger.showSnackBar(SnackBar(
     content: Text(text),
     action: action,
-    behavior: SnackBarBehavior.floating,
     backgroundColor: error ? Theme.of(context).colorScheme.error : null,
   ));
 }
@@ -105,11 +104,16 @@ Future<void> offerRestore(BuildContext context, {bool onlyIfEmpty = false}) asyn
 
 class EmptyState extends StatelessWidget {
   const EmptyState(
-      {super.key, required this.icon, required this.title, this.subtitle});
+      {super.key,
+      required this.icon,
+      required this.title,
+      this.subtitle,
+      this.action});
 
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +124,16 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 72, color: scheme.primary.withValues(alpha: .5)),
+            Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: .08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon,
+                  size: 54, color: scheme.primary.withValues(alpha: .7)),
+            ),
             const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,
@@ -130,6 +143,10 @@ class EmptyState extends StatelessWidget {
               Text(subtitle!,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant)),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 20),
+              action!,
             ],
           ],
         ),

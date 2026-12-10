@@ -34,6 +34,18 @@ class ItemsStore extends ChangeNotifier {
 
   List<Item> get all => List.unmodifiable(_items);
 
+  /// عدد الحاجات اللي خرجت النهارده.
+  int get exitedToday {
+    final now = DateTime.now();
+    return _items.where((i) {
+      final e = i.exitAt;
+      return e != null &&
+          e.year == now.year &&
+          e.month == now.month &&
+          e.day == now.day;
+    }).length;
+  }
+
   bool get isEmpty => _items.isEmpty;
 
   /// أسماء المتعلقات اللي اتسجلت قبل كده، الأكثر استخداماً الأول.
@@ -85,6 +97,26 @@ class ItemsStore extends ChangeNotifier {
     _items.add(item);
     await _save();
     return item;
+  }
+
+  /// تسجيل دخول كذا حاجة مرة واحدة بنفس الوقت.
+  Future<List<Item>> addMany(List<String> names, {DateTime? entryAt}) async {
+    final when = entryAt ?? DateTime.now();
+    final added = <Item>[];
+    for (final n in names) {
+      if (n.trim().isEmpty) continue;
+      final item = Item(id: _uuid.v4(), name: n.trim(), entryAt: when);
+      _items.add(item);
+      added.add(item);
+    }
+    await _save();
+    return added;
+  }
+
+  Future<void> deleteMany(Iterable<String> ids) async {
+    final set = ids.toSet();
+    _items.removeWhere((i) => set.contains(i.id));
+    await _save();
   }
 
   Future<void> update(Item updated) async {

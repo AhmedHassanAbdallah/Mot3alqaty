@@ -77,7 +77,7 @@ void main() {
   });
 
   test('arabic duration formatting', () {
-    expect(Fmt.duration(const Duration(hours: 7, minutes: 35)), '7 ساعات و35 دقيقة');
+    expect(Fmt.duration(const Duration(hours: 7, minutes: 35)), '7 ساعات و 35 دقيقة');
     expect(Fmt.duration(const Duration(days: 2, hours: 1)), 'يومين وساعة');
     expect(Fmt.duration(const Duration(seconds: 20)), 'أقل من دقيقة');
   });

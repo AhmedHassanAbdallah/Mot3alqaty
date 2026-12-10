@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_scope.dart';
-import 'screens/home_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'services/account_service.dart';
 import 'services/items_store.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,34 +29,8 @@ class Mot3alqatyApp extends StatelessWidget {
   final ItemsStore store;
   final AccountService account;
 
-  static const seed = Color(0xFF0F766E);
-
   @override
   Widget build(BuildContext context) {
-    ThemeData theme(Brightness b) {
-      final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: b);
-      return ThemeData(
-        colorScheme: scheme,
-        useMaterial3: true,
-        appBarTheme: AppBarTheme(
-          centerTitle: true,
-          backgroundColor: scheme.surface,
-          scrolledUnderElevation: 1,
-        ),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          color: scheme.surfaceContainerLow,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        ),
-        inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12))),
-        ),
-      );
-    }
-
     return AppScope(
       store: store,
       account: account,
@@ -68,8 +43,8 @@ class Mot3alqatyApp extends StatelessWidget {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
         ],
-        theme: theme(Brightness.light),
-        darkTheme: theme(Brightness.dark),
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
         home: const RootGate(),
       ),
     );
@@ -86,16 +61,34 @@ class RootGate extends StatelessWidget {
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) {
-        if (!account.initialized) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+        if (!account.initialized) return const _Splash();
         if (account.isSignedIn || account.loginSkipped) {
-          return const HomeScreen();
+          return const HomeShell();
         }
         return const LoginScreen();
       },
+    );
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: colors.headerGradient,
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: const Icon(Icons.backpack_rounded, size: 72, color: Colors.white),
+      ),
     );
   }
 }
