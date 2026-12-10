@@ -8,7 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
+import '../models/item.dart';
 import 'items_store.dart';
+import 'photo_store.dart';
 
 /// صلاحية Drive: التطبيق يشوف بس الملفات اللي هو عملها.
 const List<String> driveScopes = [drive.DriveApi.driveFileScope];
@@ -17,7 +19,7 @@ enum BackupStatus { idle, working, ok, failed }
 
 /// بيدير تسجيل الدخول بحساب جوجل والنسخ الاحتياطي على Google Drive.
 class AccountService extends ChangeNotifier {
-  AccountService(this._prefs, this._store) {
+  AccountService(this._prefs, this._store, this._photos) {
     _store.onChanged = _scheduleAutoBackup;
   }
 
@@ -27,6 +29,7 @@ class AccountService extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   final ItemsStore _store;
+  final PhotoStore _photos;
   final GoogleSignIn _signIn = GoogleSignIn.instance;
 
   GoogleSignInAccount? _user;
@@ -194,6 +197,7 @@ class AccountService extends ChangeNotifier {
             uploadMedia: media,
           );
         }
+        await _uploadPhotos(api);
       }, interactive: interactive);
       await _prefs.setString(
           _kLastBackup, DateTime.now().toUtc().toIso8601String());
@@ -217,21 +221,109 @@ class AccountService extends ChangeNotifier {
   /// بينزّل النسخة الاحتياطية ويستبدل بيها البيانات اللي على الجهاز.
   /// بيرجع عدد العناصر اللي اترجعت، أو null لو مفيش نسخة.
   Future<int?> restore({bool interactive = true}) async {
-    final json = await _withApi<String?>((api) async {
+    return _withApi<int?>((api) async {
       final f = await _findBackup(api);
       if (f?.id == null) return null;
-      final media = await api.files.get(f!.id!,
-          downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
-      final chunks = <int>[];
-      await for (final c in media.stream) {
-        chunks.addAll(c);
+      final json = utf8.decode(await _download(api, f!.id!));
+      final items = ItemsStore.parseBackup(json);
+      await _store.replaceAll(items);
+      try {
+        await _downloadPhotos(api, items);
+        _store.refresh();
+      } catch (e) {
+        debugPrint('Photo restore failed: $e');
       }
-      return utf8.decode(chunks);
+      return items.length;
     }, interactive: interactive);
-    if (json == null) return null;
-    final items = ItemsStore.parseBackup(json);
-    await _store.replaceAll(items);
-    return items.length;
+  }
+
+  // ---------------- الصور على Drive ----------------
+
+  static const _photoKind = 'mot3alqaty_photo';
+  static const _folderKind = 'mot3alqaty_folder';
+
+  Future<List<int>> _download(drive.DriveApi api, String fileId) async {
+    final media = await api.files.get(fileId,
+        downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
+    final bytes = <int>[];
+    await for (final c in media.stream) {
+      bytes.addAll(c);
+    }
+    return bytes;
+  }
+
+  /// اسم الصورة ← رقم الملف على الدرايف.
+  Future<Map<String, String>> _remotePhotos(drive.DriveApi api) async {
+    final result = <String, String>{};
+    String? token;
+    do {
+      final res = await api.files.list(
+        q: "appProperties has { key='kind' and value='$_photoKind' } and trashed = false",
+        spaces: 'drive',
+        $fields: 'nextPageToken, files(id, name)',
+        pageSize: 1000,
+        pageToken: token,
+      );
+      for (final f in res.files ?? const <drive.File>[]) {
+        if (f.name != null && f.id != null) result[f.name!] = f.id!;
+      }
+      token = res.nextPageToken;
+    } while (token != null);
+    return result;
+  }
+
+  Future<String> _photosFolder(drive.DriveApi api) async {
+    final res = await api.files.list(
+      q: "appProperties has { key='kind' and value='$_folderKind' } and trashed = false",
+      spaces: 'drive',
+      $fields: 'files(id)',
+      pageSize: 1,
+    );
+    final existing = res.files ?? const <drive.File>[];
+    if (existing.isNotEmpty && existing.first.id != null) {
+      return existing.first.id!;
+    }
+    final folder = await api.files.create(drive.File()
+      ..name = 'Mot3alqaty Photos'
+      ..mimeType = 'application/vnd.google-apps.folder'
+      ..appProperties = {'kind': _folderKind});
+    return folder.id!;
+  }
+
+  Future<void> _uploadPhotos(drive.DriveApi api) async {
+    final local = _store.usedPhotos.where(_photos.has).toList();
+    if (local.isEmpty) return;
+    final remote = await _remotePhotos(api);
+    final missing = local.where((p) => !remote.containsKey(p)).toList();
+    if (missing.isEmpty) return;
+    final folder = await _photosFolder(api);
+    for (final id in missing) {
+      final bytes = await _photos.read(id);
+      if (bytes == null) continue;
+      await api.files.create(
+        drive.File()
+          ..name = id
+          ..parents = [folder]
+          ..mimeType = 'image/jpeg'
+          ..appProperties = {'kind': _photoKind},
+        uploadMedia: drive.Media(Stream<List<int>>.value(bytes), bytes.length,
+            contentType: 'image/jpeg'),
+      );
+    }
+  }
+
+  Future<void> _downloadPhotos(drive.DriveApi api, List<Item> items) async {
+    final needed = {
+      for (final i in items)
+        if (i.photo != null && !_photos.has(i.photo!)) i.photo!,
+    };
+    if (needed.isEmpty) return;
+    final remote = await _remotePhotos(api);
+    for (final id in needed) {
+      final fileId = remote[id];
+      if (fileId == null) continue;
+      await _photos.write(id, await _download(api, fileId));
+    }
   }
 
   void _scheduleAutoBackup() {

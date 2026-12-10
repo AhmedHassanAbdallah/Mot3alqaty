@@ -81,4 +81,18 @@ void main() {
     expect(Fmt.duration(const Duration(days: 2, hours: 1)), 'يومين وساعة');
     expect(Fmt.duration(const Duration(seconds: 20)), 'أقل من دقيقة');
   });
+  test('photos follow the item name and survive backup', () async {
+    final store = await newStore();
+    final a = await store.add(name: 'لابتوب');
+    await store.setPhoto(a, 'p1.jpg');
+    await store.checkOut(a.id);
+    final again = await store.addMany(['لابتوب', 'شاحن']);
+    expect(again.first.photo, 'p1.jpg');
+    expect(again.last.photo, isNull);
+    final re = await store.reEnter(store.history.first);
+    expect(re.photo, 'p1.jpg');
+    expect(store.usedPhotos, {'p1.jpg'});
+    final parsed = ItemsStore.parseBackup(store.exportJson());
+    expect(parsed.where((i) => i.photo == 'p1.jpg').length, 3);
+  });
 }

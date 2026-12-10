@@ -77,7 +77,7 @@ class AppColors extends ThemeExtension<AppColors> {
 
 const brandSeed = Color(0xFF1F4FB8);
 
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(Brightness brightness, {String? font}) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
     seedColor: brandSeed,
@@ -90,14 +90,14 @@ ThemeData buildTheme(Brightness brightness) {
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: 'Cairo',
+    fontFamily: font,
     scaffoldBackgroundColor: scheme.surface,
   );
   final text = base.textTheme;
   return base.copyWith(
     extensions: [dark ? AppColors.dark : AppColors.light],
     textTheme: text.copyWith(
-      headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -107,8 +107,8 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: text.titleLarge?.copyWith(
-          fontFamily: 'Cairo',
-          fontWeight: FontWeight.w800,
+          fontFamily: font,
+          fontWeight: FontWeight.w700,
           color: scheme.onSurface),
     ),
     cardTheme: CardThemeData(
@@ -123,10 +123,10 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 3,
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: font,
             fontSize: 12,
             fontWeight:
-                s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
+                s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: s.contains(WidgetState.selected)
                 ? scheme.primary
                 : scheme.onSurfaceVariant,
@@ -139,28 +139,28 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        textStyle: const TextStyle(
-            fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: TextStyle(
+            fontFamily: font, fontWeight: FontWeight.w700, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        textStyle: const TextStyle(
-            fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: TextStyle(
+            fontFamily: font, fontWeight: FontWeight.w700, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: scheme.primary,
       foregroundColor: scheme.onPrimary,
-      extendedTextStyle: const TextStyle(
-          fontFamily: 'Cairo', fontWeight: FontWeight.w800, fontSize: 15),
+      extendedTextStyle: TextStyle(
+          fontFamily: font, fontWeight: FontWeight.w700, fontSize: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(fontFamily: font, fontWeight: FontWeight.w600),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -183,7 +183,7 @@ ThemeData buildTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       contentTextStyle:
-          const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600),
+          TextStyle(fontFamily: font, fontWeight: FontWeight.w600),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       showDragHandle: true,

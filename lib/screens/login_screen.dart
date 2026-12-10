@@ -81,17 +81,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       const Text('متعلقاتي',
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w800)),
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text(
                         'سجّل حاجتك وانت داخل من البوابة\nوعلّم عليها وانت خارج',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: Colors.white.withValues(alpha: .85),
-                            fontSize: 15.5,
-                            height: 1.6,
-                            fontWeight: FontWeight.w600),
+                            fontSize: 14.5,
+                            height: 1.6),
                       ),
                       const SizedBox(height: 32),
                       const _Feature(Icons.bolt_rounded,
@@ -120,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2))
                               : const Icon(Icons.login_rounded),
                           label: const Text('تسجيل الدخول بحساب جوجل',
-                              style: TextStyle(fontSize: 16)),
+                              style: TextStyle(fontSize: 15)),
                         ),
                       ),
                       const SizedBox(height: 8),

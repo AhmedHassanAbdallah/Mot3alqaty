@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../models/item.dart';
 import '../widgets/common.dart';
 import '../widgets/fmt.dart';
+import '../widgets/item_visuals.dart';
 
 /// يفتح شاشة إضافة عنصر جديد أو تعديل عنصر موجود.
 Future<void> showItemForm(BuildContext context, {Item? item}) {
@@ -122,13 +123,17 @@ class _ItemFormState extends State<ItemForm> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(_isEdit ? 'تعديل' : 'تسجيل متعلقات داخلة',
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                style: text.titleMedium),
             if (_addedCount > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text('اتسجل $_addedCount — كمّل اللي بعده',
                     style: TextStyle(color: scheme.primary)),
               ),
+            if (_isEdit && scope.photos.supported) ...[
+              const SizedBox(height: 14),
+              _PhotoBox(item: widget.item!),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _name,
@@ -268,6 +273,69 @@ class _DateTile extends StatelessWidget {
       subtitle: Text(value),
       trailing: const Icon(Icons.edit_calendar_outlined),
       onTap: onTap,
+    );
+  }
+}
+
+class _PhotoBox extends StatelessWidget {
+  const _PhotoBox({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: scope.store,
+      builder: (context, _) {
+        final current = scope.store.all
+            .where((i) => i.id == item.id)
+            .firstOrNull;
+        final file = scope.photos.file(current?.photo);
+        return InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => editItemPhoto(context, current ?? item),
+          child: Container(
+            height: 150,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: .5),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: file == null
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined,
+                          size: 34, color: scheme.primary),
+                      const SizedBox(height: 6),
+                      Text('إضافة صورة',
+                          style: TextStyle(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700)),
+                    ],
+                  )
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(file, fit: BoxFit.cover, cacheWidth: 900),
+                      PositionedDirectional(
+                        bottom: 8,
+                        end: 8,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              editItemPhoto(context, current ?? item),
+                          icon: const Icon(Icons.edit, size: 16),
+                          label: const Text('تغيير'),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 }

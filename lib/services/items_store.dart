@@ -81,11 +81,27 @@ class ItemsStore extends ChangeNotifier {
     onChanged?.call();
   }
 
+  /// آخر صورة اتحطت لحاجة بنفس الاسم (عشان تتحط لوحدها المرة الجاية).
+  String? latestPhotoFor(String name) {
+    final n = name.trim();
+    Item? best;
+    for (final i in _items) {
+      if (i.photo == null || i.name.trim() != n) continue;
+      if (best == null || i.entryAt.isAfter(best.entryAt)) best = i;
+    }
+    return best?.photo;
+  }
+
+  /// كل الصور المستخدمة.
+  Set<String> get usedPhotos =>
+      {for (final i in _items) if (i.photo != null) i.photo!};
+
   Future<Item> add({
     required String name,
     int quantity = 1,
     String notes = '',
     DateTime? entryAt,
+    String? photo,
   }) async {
     final item = Item(
       id: _uuid.v4(),
@@ -93,6 +109,7 @@ class ItemsStore extends ChangeNotifier {
       quantity: quantity < 1 ? 1 : quantity,
       notes: notes.trim(),
       entryAt: entryAt ?? DateTime.now(),
+      photo: photo ?? latestPhotoFor(name),
     );
     _items.add(item);
     await _save();
@@ -105,7 +122,11 @@ class ItemsStore extends ChangeNotifier {
     final added = <Item>[];
     for (final n in names) {
       if (n.trim().isEmpty) continue;
-      final item = Item(id: _uuid.v4(), name: n.trim(), entryAt: when);
+      final item = Item(
+          id: _uuid.v4(),
+          name: n.trim(),
+          entryAt: when,
+          photo: latestPhotoFor(n));
       _items.add(item);
       added.add(item);
     }
@@ -155,8 +176,23 @@ class ItemsStore extends ChangeNotifier {
   }
 
   /// يسجل دخول جديد لنفس العنصر (من السجل) بتاريخ النهارده.
-  Future<Item> reEnter(Item from) =>
-      add(name: from.name, quantity: from.quantity, notes: from.notes);
+  Future<Item> reEnter(Item from) => add(
+      name: from.name,
+      quantity: from.quantity,
+      notes: from.notes,
+      photo: from.photo);
+
+  /// يحط صورة لحاجة. لو [applyToSameName] يحطها لكل الحاجات اللي جوه بنفس الاسم.
+  Future<void> setPhoto(Item item, String? photo,
+      {bool applyToSameName = true}) async {
+    for (final i in _items) {
+      if (i.id == item.id ||
+          (applyToSameName && i.isInside && i.name.trim() == item.name.trim())) {
+        i.photo = photo;
+      }
+    }
+    await _save();
+  }
 
   Future<Item?> delete(String id) async {
     final idx = _items.indexWhere((i) => i.id == id);
@@ -170,6 +206,9 @@ class ItemsStore extends ChangeNotifier {
     _items.add(item);
     await _save();
   }
+
+  /// إعادة رسم الشاشات (مثلاً بعد ما الصور تنزل).
+  void refresh() => notifyListeners();
 
   // ---------- النسخ الاحتياطي ----------
 

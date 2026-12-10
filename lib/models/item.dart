@@ -10,6 +10,7 @@ class Item {
     this.notes = '',
     required this.entryAt,
     this.exitAt,
+    this.photo,
   });
 
   final String id;
@@ -18,6 +19,9 @@ class Item {
   String notes;
   DateTime entryAt;
   DateTime? exitAt;
+
+  /// اسم ملف الصورة (لو فيه صورة للحاجة).
+  String? photo;
 
   bool get isInside => exitAt == null;
 
@@ -28,6 +32,7 @@ class Item {
         notes: notes,
         entryAt: entryAt,
         exitAt: exitAt,
+        photo: photo,
       );
 
   Map<String, dynamic> toJson() => {
@@ -37,6 +42,7 @@ class Item {
         'notes': notes,
         'entryAt': entryAt.toUtc().toIso8601String(),
         'exitAt': exitAt?.toUtc().toIso8601String(),
+        if (photo != null) 'photo': photo,
       };
 
   factory Item.fromJson(Map<String, dynamic> json) => Item(
@@ -48,5 +54,6 @@ class Item {
         exitAt: json['exitAt'] == null
             ? null
             : DateTime.parse(json['exitAt'] as String).toLocal(),
+        photo: json['photo'] as String?,
       );
 }

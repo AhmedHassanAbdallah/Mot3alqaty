@@ -80,17 +80,16 @@ class GlassStat extends StatelessWidget {
                     child: Text(value,
                         key: ValueKey(value),
                         style: const TextStyle(
-                            fontSize: 22,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white)),
                   ),
                   Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
                       style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: Colors.white.withValues(alpha: .85))),
                 ],
               ),
@@ -110,6 +109,7 @@ class SoftCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.padding = const EdgeInsets.all(14),
+    this.flat = false,
   });
 
   final Widget child;
@@ -117,25 +117,32 @@ class SoftCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final EdgeInsetsGeometry padding;
 
+  /// كارت جوه مجلد: من غير ظل وبخلفية خفيفة.
+  final bool flat;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-              color: colors.cardShadow,
-              blurRadius: 18,
-              offset: const Offset(0, 6)),
-        ],
+        color: flat
+            ? scheme.surfaceContainerHighest.withValues(alpha: .45)
+            : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(flat ? 16 : 20),
+        boxShadow: flat
+            ? null
+            : [
+                BoxShadow(
+                    color: colors.cardShadow,
+                    blurRadius: 18,
+                    offset: const Offset(0, 6)),
+              ],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(flat ? 16 : 20),
           onTap: onTap,
           onLongPress: onLongPress,
           child: Padding(padding: padding, child: child),
@@ -174,7 +181,7 @@ class Pill extends StatelessWidget {
           ],
           Text(text,
               style: TextStyle(
-                  color: color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  color: color, fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -219,8 +226,8 @@ class SectionTitle extends StatelessWidget {
             child: Text(text,
                 style: Theme.of(context)
                     .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800)),
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700)),
           ),
           ?trailing,
         ],

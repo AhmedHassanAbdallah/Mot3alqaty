@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../models/item.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/day_folder.dart';
 import '../widgets/fmt.dart';
 import '../widgets/item_visuals.dart';
 import '../widgets/ui.dart';
@@ -70,13 +71,13 @@ class _HistoryPageState extends State<HistoryPage> {
               children: [
                 const Text('سجل المتعلقات',
                     style:
-                        TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                 Text(
                   all.isEmpty
                       ? 'لسه مفيش حاجة خرجت'
                       : 'فيه ${all.length} عملية خروج متسجلة',
                   style: TextStyle(
-                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
                       color: Colors.white.withValues(alpha: .8)),
                 ),
                 const SizedBox(height: 14),
@@ -150,32 +151,50 @@ class _HistoryPageState extends State<HistoryPage> {
                 icon: Icons.search_off_rounded, title: 'مفيش نتايج'),
           )
         else
-          for (final entry in groups.entries) ...[
-            SliverToBoxAdapter(
-              child: SectionTitle(
-                entry.key,
-                trailing: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: Pill(
-                    text: '${entry.value.length}',
-                    color: scheme.primary,
-                    background: scheme.primary.withValues(alpha: .1),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            sliver: SliverList.separated(
+              itemCount: groups.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, gi) {
+                final entry = groups.entries.elementAt(gi);
+                final list = entry.value;
+                if (list.length == 1) {
+                  return FadeSlideIn(
+                    key: ValueKey(list.first.id),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                          child: Text('خرجت ${entry.key}',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurfaceVariant)),
+                        ),
+                        _HistoryCard(item: list.first),
+                      ],
+                    ),
+                  );
+                }
+                return FadeSlideIn(
+                  // المفتاح بيتغير مع البحث عشان المجلدات تتفتح لما تدور.
+                  key: ValueKey('folder-${entry.key}-${q.isNotEmpty}'),
+                  child: DayFolder(
+                    title: 'خرجت ${entry.key}',
+                    items: list,
+                    accent: AppColors.of(context).exit,
+                    initiallyExpanded: gi == 0 || q.isNotEmpty,
+                    children: [
+                      for (final i in list)
+                        _HistoryCard(key: ValueKey(i.id), item: i, flat: true),
+                    ],
                   ),
-                ),
-              ),
+                );
+              },
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList.separated(
-                itemCount: entry.value.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) => FadeSlideIn(
-                  key: ValueKey(entry.value[i].id),
-                  child: _HistoryCard(item: entry.value[i]),
-                ),
-              ),
-            ),
-          ],
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
@@ -183,9 +202,10 @@ class _HistoryPageState extends State<HistoryPage> {
 }
 
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.item});
+  const _HistoryCard({super.key, required this.item, this.flat = false});
 
   final Item item;
+  final bool flat;
 
   Future<void> _reEnter(BuildContext context) async {
     final store = AppScope.of(context).store;
@@ -222,11 +242,14 @@ class _HistoryCard extends StatelessWidget {
         ? Fmt.time(item.entryAt)
         : '${Fmt.shortDate(item.entryAt)} ${Fmt.time(item.entryAt)}';
 
+    final scope = AppScope.of(context);
     return SoftCard(
+      flat: flat,
+      padding: const EdgeInsets.all(10),
       onTap: () => showActionsSheet(
         context,
         header: ListTile(
-          leading: ItemAvatar(name: item.name, size: 44),
+          leading: ItemAvatar(name: item.name, photo: item.photo, size: 44),
           title: Text(item.name,
               style: const TextStyle(fontWeight: FontWeight.w800)),
           subtitle: Text(
@@ -237,6 +260,13 @@ class _HistoryCard extends StatelessWidget {
           SheetAction(Icons.replay_rounded, 'دخّلها تاني دلوقتي',
               () => _reEnter(context),
               color: colors.entry),
+          if (scope.photos.supported)
+            SheetAction(
+                Icons.add_photo_alternate_outlined,
+                scope.photos.file(item.photo) != null
+                    ? 'تغيير الصورة'
+                    : 'إضافة صورة',
+                () => editItemPhoto(context, item)),
           SheetAction(Icons.edit_outlined, 'تعديل',
               () => showItemForm(context, item: item)),
           SheetAction(Icons.delete_outline_rounded, 'حذف من السجل',
@@ -246,23 +276,22 @@ class _HistoryCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ItemAvatar(name: item.name, size: 46),
-          const SizedBox(width: 12),
+          ItemAvatar(name: item.name, photo: item.photo, size: 46),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Flexible(
+                    Expanded(
                       child: Text(
                         item.quantity > 1
                             ? '${item.name}  ×${item.quantity}'
                             : item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
                         style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w800),
+                            fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -300,10 +329,9 @@ class _HistoryCard extends StatelessWidget {
                 if (item.notes.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(item.notes,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
                       style: TextStyle(
-                          fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                          fontSize: 12, color: scheme.onSurfaceVariant)),
                 ],
               ],
             ),

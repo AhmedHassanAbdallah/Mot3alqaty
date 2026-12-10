@@ -120,7 +120,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('تسجيل دخول متعلقات', style: text.titleLarge),
+                  Text('تسجيل دخول متعلقات', style: text.titleMedium),
                   const SizedBox(height: 2),
                   Text('اختار الحاجات اللي معاك، أو اكتب حاجة جديدة',
                       style: text.bodyMedium
@@ -170,6 +170,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                       for (final name in chips)
                         _SelectChip(
                           name: name,
+                          photo: store.latestPhotoFor(name),
                           selected: _selected.contains(name),
                           onTap: () {
                             HapticFeedback.selectionClick();
@@ -231,9 +232,13 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
 
 class _SelectChip extends StatelessWidget {
   const _SelectChip(
-      {required this.name, required this.selected, required this.onTap});
+      {required this.name,
+      required this.selected,
+      required this.onTap,
+      this.photo});
 
   final String name;
+  final String? photo;
   final bool selected;
   final VoidCallback onTap;
 
@@ -258,12 +263,17 @@ class _SelectChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? Icons.check_circle_rounded : v.icon,
-                  size: 18, color: selected ? scheme.onPrimary : v.color),
+              if (selected)
+                Icon(Icons.check_circle_rounded,
+                    size: 20, color: scheme.onPrimary)
+              else if (AppScope.of(context).photos.file(photo) != null)
+                ItemAvatar(name: name, photo: photo, size: 22, onTap: onTap)
+              else
+                Icon(v.icon, size: 18, color: v.color),
               const SizedBox(width: 6),
               Text(name,
                   style: TextStyle(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: selected ? scheme.onPrimary : scheme.onSurface)),
             ],
           ),

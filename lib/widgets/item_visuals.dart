@@ -1,4 +1,11 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../app_scope.dart';
+import '../models/item.dart';
+import 'common.dart';
 
 /// أيقونة ولون لكل حاجة حسب اسمها، عشان القايمة تبقى أسهل في القراية.
 class ItemVisual {
@@ -62,9 +69,49 @@ class ItemVisual {
   }
 }
 
-/// دايرة ملونة فيها أيقونة الحاجة.
+/// صورة الحاجة لو موجودة، وإلا أيقونة ملونة حسب اسمها.
 class ItemAvatar extends StatelessWidget {
-  const ItemAvatar({super.key, required this.name, this.size = 48});
+  const ItemAvatar(
+      {super.key, required this.name, this.photo, this.size = 48, this.onTap});
+
+  final String name;
+  final String? photo;
+  final double size;
+
+  /// لو null والصورة موجودة، الضغط بيفتح الصورة كبيرة.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = AppScope.of(context).photos.file(photo);
+    final radius = BorderRadius.circular(size * .3);
+    if (file != null) {
+      return GestureDetector(
+        onTap: onTap ?? () => showPhoto(context, file, name),
+        child: Hero(
+          tag: 'photo-${file.path}-${identityHashCode(this)}',
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Image.file(
+              file,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: (size * 3).round(),
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => _IconAvatar(name: name, size: size),
+            ),
+          ),
+        ),
+      );
+    }
+    final icon = _IconAvatar(name: name, size: size);
+    return onTap == null ? icon : GestureDetector(onTap: onTap, child: icon);
+  }
+}
+
+class _IconAvatar extends StatelessWidget {
+  const _IconAvatar({required this.name, required this.size});
 
   final String name;
   final double size;
@@ -78,11 +125,91 @@ class ItemAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: v.color.withValues(alpha: dark ? .25 : .12),
-        borderRadius: BorderRadius.circular(size * .32),
+        borderRadius: BorderRadius.circular(size * .3),
       ),
       child: Icon(v.icon,
           size: size * .52,
           color: dark ? Color.lerp(v.color, Colors.white, .35) : v.color),
     );
+  }
+}
+
+/// عرض الصورة بالحجم الكامل مع إمكانية التكبير.
+Future<void> showPhoto(BuildContext context, File file, String title) {
+  return Navigator.of(context).push(PageRouteBuilder<void>(
+    opaque: false,
+    barrierColor: Colors.black87,
+    barrierDismissible: true,
+    pageBuilder: (ctx, _, _) => Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        title: Text(title, style: const TextStyle(color: Colors.white)),
+      ),
+      body: GestureDetector(
+        onTap: () => Navigator.pop(ctx),
+        child: Center(
+          child: InteractiveViewer(
+            maxScale: 5,
+            child: Image.file(file, fit: BoxFit.contain),
+          ),
+        ),
+      ),
+    ),
+    transitionsBuilder: (_, a, _, child) =>
+        FadeTransition(opacity: a, child: child),
+  ));
+}
+
+/// إضافة/تغيير/شيل صورة الحاجة.
+Future<void> editItemPhoto(BuildContext context, Item item) async {
+  final scope = AppScope.of(context);
+  if (!scope.photos.supported) return;
+  final hasPhoto = scope.photos.file(item.photo) != null;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(hasPhoto ? 'صورة "${item.name}"' : 'إضافة صورة لـ "${item.name}"',
+              style: Theme.of(ctx).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_rounded),
+            title: const Text('صوّر بالكاميرا'),
+            onTap: () => Navigator.pop(ctx, 'camera'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_rounded),
+            title: const Text('اختار من المعرض'),
+            onTap: () => Navigator.pop(ctx, 'gallery'),
+          ),
+          if (hasPhoto)
+            ListTile(
+              leading: Icon(Icons.hide_image_outlined,
+                  color: Theme.of(ctx).colorScheme.error),
+              title: Text('شيل الصورة',
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+              onTap: () => Navigator.pop(ctx, 'remove'),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (choice == null) return;
+  if (choice == 'remove') {
+    await scope.store.setPhoto(item, null);
+    return;
+  }
+  try {
+    final id = await scope.photos.pick(
+        choice == 'camera' ? ImageSource.camera : ImageSource.gallery);
+    if (id != null) await scope.store.setPhoto(item, id);
+  } catch (e) {
+    if (context.mounted) showSnack(context, 'معرفتش أجيب الصورة: $e', error: true);
   }
 }

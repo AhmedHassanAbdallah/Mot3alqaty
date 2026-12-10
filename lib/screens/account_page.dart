@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../services/account_service.dart';
+import '../services/appearance.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fmt.dart';
@@ -92,7 +93,7 @@ class _AccountPageState extends State<AccountPage> {
                       ? 'مش متسجل دخول'
                       : (user.displayName ?? user.email),
                   style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800),
+                      fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 Text(
                   user == null
@@ -144,8 +145,8 @@ class _AccountPageState extends State<AccountPage> {
                             children: [
                               Text(_statusTitle(account),
                                   style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800)),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
                               Text(
                                 account.lastBackupAt == null
                                     ? 'لسه متعملش نسخة'
@@ -199,6 +200,8 @@ class _AccountPageState extends State<AccountPage> {
                   ],
                 ),
               ),
+              const SectionTitle('شكل التطبيق'),
+              _AppearanceCard(appearance: scope.appearance),
               const SectionTitle('إحصائيات'),
               Row(
                 children: [
@@ -246,7 +249,7 @@ class _AccountPageState extends State<AccountPage> {
               ],
               const SizedBox(height: 24),
               Center(
-                child: Text('متعلقاتي • الإصدار 1.1',
+                child: Text('متعلقاتي • الإصدار 1.2',
                     style: TextStyle(color: scheme.outline, fontSize: 12)),
               ),
             ],
@@ -321,14 +324,110 @@ class _StatTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(value,
                 style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+                    fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
             Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard({required this.appearance});
+
+  final Appearance appearance;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: appearance,
+      builder: (context, _) => SoftCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('الخط', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            for (final f in AppFont.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _Choice(
+                  selected: appearance.font == f,
+                  onTap: () => appearance.setFont(f),
+                  child: Text(
+                    '${f.label} — متعلقاتي 123',
+                    style: TextStyle(
+                        fontFamily: f.family ?? '',
+                        fontSize: 14,
+                        color: appearance.font == f ? scheme.primary : null,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            const Text('حجم الكلام',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            SegmentedButton<TextSize>(
+              showSelectedIcon: false,
+              segments: [
+                for (final s in TextSize.values)
+                  ButtonSegment(value: s, label: Text(s.label)),
+              ],
+              selected: {appearance.size},
+              onSelectionChanged: (v) => appearance.setSize(v.first),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice(
+      {required this.selected, required this.onTap, required this.child});
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: .08)
+          : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 20,
+                  color: selected ? scheme.primary : scheme.outline),
+              const SizedBox(width: 10),
+              Expanded(child: child),
+            ],
+          ),
         ),
       ),
     );
